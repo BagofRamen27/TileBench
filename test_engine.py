@@ -26,6 +26,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(b.live,15)
 
     def test_verified_deals(self):
+        self.assertNotEqual(generate(seed=-1),generate(seed=1))
         for layout in LAYOUTS:
             for mode in ['random','solvable']:
                 for seed in range(5):
@@ -33,4 +34,5 @@ class Rules(unittest.TestCase):
                     self.assertEqual(b,generate(layout,seed,mode))
                     self.assertCountEqual(b.faces,FACES)
                     self.assertEqual(len(set(b.slots)),144)
+
 

@@ -74,7 +74,7 @@ def generate(layout='terrace', seed=0, mode='solvable'):
     w,h = layers[0]
     slots = tuple((2*x+w-a,2*y+h-b,z) for z,(a,b) in enumerate(layers)
                   for y in range(b) for x in range(a))
-    rng = Random(seed)
+    rng = Random(seed if seed >= 0 else f'tune:{seed}')
     faces = list(FACES)
     mask = (1<<len(slots))-1
     if mode == 'random':
@@ -103,3 +103,4 @@ def generate(layout='terrace', seed=0, mode='solvable'):
     if list(replay(board,witness))[-1].live:
         raise RuntimeError('Incomplete witness')
     return board
+
