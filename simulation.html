@@ -1,0 +1,92 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>TileBench · Simulation</title>
+<style>
+
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#162f32;font:15px system-ui}
+main{max-width:1180px;margin:auto;padding:3vw}header,nav,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}h1{letter-spacing:-1.6px;margin:0}small{letter-spacing:2px;font-weight:700;color:#43746b}
+select,button{font:inherit;background:white;border:1px solid #c6d1cd;border-radius:7px;padding:8px;cursor:pointer}
+section{display:grid;grid-template-columns:1fr 250px;gap:24px;margin-top:26px}svg{background:#153f40;border-radius:16px;width:100%}
+nav{margin:14px 0}input{flex:1;accent-color:#197567}aside{padding:0 8px}h3{margin:0 0 16px}
+.line{justify-content:space-between}meter{display:block;width:100%;height:15px;margin:4px 0 14px}
+#pairs{max-height:165px;overflow:auto}#pairs button{font-size:13px;margin:2px;padding:5px}
+p{line-height:1.6}hr{border:0;border-top:1px solid #ccd8d5;margin:24px 0}
+@media(max-width:800px){section{grid-template-columns:1fr}}
+
+h1 span{color:#b7502c}label,small{color:#53736a;font-size:12px;font-weight:650}
+input,select{display:block;border-radius:7px;font:15px system-ui;padding:9px;margin-top:4px}
+input{width:90px;border:1px solid #ccc}aside{background:white;padding:20px;border-radius:16px}
+#new,#play{background:#b7502c;color:white;align-self:end;padding:11px 18px}
+#agent{width:100%}svg{background:radial-gradient(#26645a,#0e3935);max-height:68vh}
+g[role]{cursor:pointer}g[role]:hover rect:last-of-type{stroke:orange;stroke-width:4px}
+progress{width:100%;accent-color:#257867}b{font-size:20px}nav{margin:6px 0}
+</style>
+<main><header><div><small>MAHJONG SOLITAIRE LAB</small><h1>Tile<span>Bench</span></h1></div>
+<nav><label>Layout<select id="layout"><option value="terrace">Terrace</option><option value="canal">Canal</option></select></label>
+<label>Deal<select id="mode"><option value="solvable">Solvable</option><option value="random">Random</option></select></label>
+<label>Seed<input id="seed" type="number" value="0"></label><button id="new">Deal board</button></nav></header>
+<section><div><svg id="board" aria-label="Mahjong tiles"></svg>
+<p class="line"><span id="status" aria-live="polite">Preparing board…</span><button id="undo">↶ Undo</button></p>
+<p>B · Bamboo &nbsp; C · Circles &nbsp; M · Characters &nbsp; F · Flowers &nbsp; T · Seasons</p></div>
+<aside><div class="line"><div><small>TILES LEFT</small><br><b id="left">144</b></div><div><small>MOVES</small><br><b id="moves">0</b> / 72</div></div>
+<progress id="progress" max="72" value="0"></progress><hr>
+<label>Player<select id="agent"><option value="greedy">Greedy</option><option value="random">Random</option><option value="mcts">Monte Carlo</option><option value="dfs">Backtracking</option><option value="manual">Manual</option></select></label>
+<nav><button id="play">▶ Run</button><button id="step">Step →</button></nav>
+<p>Gold shows the suggested pair. Select two matching light tiles or pick a pair below. Small numbers are tile IDs.</p><hr>
+<strong id="count"></strong><div id="pairs"></div></aside></section></main>
+<script>
+const $=id=>document.getElementById(id)
+let g,config,selected=null,running=false,timer,version=0
+const log=[]
+function pause(){running=false;clearTimeout(timer);$('play').textContent='▶ Run'}
+function draw(pair){
+ const k=log.length, removed=new Set(log.flat()),free=new Set(g.legal.flat())
+ pair=pair||[]
+ let html=''
+ g.slots.forEach(([x,y,z],i)=>{
+ if(removed.has(i))return
+ const fill=pair.includes(i)?'#ffcc66':free.has(i)?'#fffcef':'#a8c5bb'
+ html+='<g '+(free.has(i)?'role="button" data-id="'+i+'" ':'')+'transform="translate('+(x*25+z*5+14)+' '+(y*31-z*6+26)+')"><rect width="48" height="62" rx="6" fill="#092e2e"/><rect width="48" height="58" rx="6" fill="'+fill+'" stroke="#426760"/><text x="24" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#123e42">'+g.faces[i]+'</text><text x="24" y="46" text-anchor="middle" font-size="11">'+i+'</text></g>'
+ })
+ $('board').innerHTML=html
+}
+
+$('board').onclick=e=>{
+ const el=e.target.closest('[data-id]')
+ if(!el||!g)return
+ pause()
+ const i=+el.dataset.id
+ const pair=g.legal.find(p=>p.includes(i)&&p.includes(selected)&&i!==selected)
+ if(pair)return move(pair)
+ selected=i===selected?null:i
+ draw(selected===null?g.hint:g.legal.filter(p=>p.includes(selected)).flat())
+}
+function move(pair){if(!g||!pair)return;log.push(pair);refresh()}
+async function refresh(){
+ const v=++version
+ clearTimeout(timer);selected=null;g=null;$('pairs').replaceChildren()
+ $('status').textContent='Checking moves…'
+ try{
+ const response=await fetch('/board',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...config,moves:log,agent:$('agent').value})})
+ const data=await response.json()
+ if(v!==version)return
+ g=data
+ $('board').setAttribute('viewBox','0 0 '+(Math.max(...g.slots.map(s=>s[0]))*25+78)+' '+(Math.max(...g.slots.map(s=>s[1]))*31+104))
+ draw(g.hint)
+ const n=log.length
+ $('moves').textContent=n;$('progress').value=n;$('left').textContent=144-2*n
+ $('status').textContent=({win:'Board cleared!',deadlock:'Deadlock · Undo or deal a new board.'})[g.status]||g.status||(g.hint?'Suggested pair  '+g.hint.join(' + '):'Choose a matching pair.')
+ $('count').textContent=g.legal.length+' legal pairs'
+ g.legal.forEach(pair=>{const b=document.createElement('button');b.textContent=pair.join(' + ');b.onclick=()=>{pause();move(pair)};$('pairs').append(b)})
+ if(!g.hint)pause()
+ if(running)timer=setTimeout(()=>move(g.hint),430)
+ }catch{if(v===version){pause();$('status').textContent='Could not load the board. Check the local server and deal again.'}}
+}
+$('new').onclick=()=>{pause();log.length=0;config={layout:$('layout').value,mode:$('mode').value,seed:Number($('seed').value)||0};refresh()}
+$('agent').onchange=()=>{pause();$('play').disabled=$('step').disabled=$('agent').value==='manual';refresh()}
+$('undo').onclick=()=>{pause();log.pop();refresh()}
+$('step').onclick=()=>{pause();move(g?.hint)}
+$('play').onclick=()=>{if(running)return pause();if(!g?.hint)return;running=true;$('play').textContent='Pause';move(g.hint)}
+$('new').click()
+</script>
+

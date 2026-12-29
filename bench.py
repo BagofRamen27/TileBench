@@ -124,6 +124,8 @@ def main():
         writer = csv.DictWriter(f,fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
+    from report import render
+    render(folder,rows,report['agents'])
     print(folder)
     for name,s in report['agents'].items():
         print(name,s['counts'],round(s['clearance'],3))
@@ -131,4 +133,6 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
 
