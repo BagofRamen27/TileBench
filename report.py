@@ -7,9 +7,7 @@ from engine import generate, replay, VERSION
 def render(folder,rows,stats):
     games = []
     for row in rows:
-        if row['generator_version'] != VERSION:
-            raise ValueError('Generator version mismatch')
-        b = generate(row['layout'],row['board_seed'],row['generation_mode'])
+        b = generate(row['layout'],row['board_seed'],row['generation_mode'],row['generator_version'])
         history = json.loads(row['history'])
         frames = [state.moves() for state in replay(b,history)]
         games.append(dict(agent=row['agent'],seed=row['board_seed'],trial=row['trial'],

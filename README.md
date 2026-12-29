@@ -51,3 +51,11 @@ Costs are unknown for external calls. No retries. Provider outputs may vary.
 See [rules](RULES.md), [geometry](ENGINE_PLAN.md) and [methodology](EXPERIMENT_DESIGN.md).
 
 
+
+## Deal versions
+
+Version 2 solvable deals mix layers and separate matching faces by more than
+one tile width or height, including diagonal and stacked neighbors. Each deal
+is verified by replay. Random deals and interactive shuffles allow adjacent
+matches. Use generator_version when comparing experiments. The example above
+uses version 1, which remains available for replay.

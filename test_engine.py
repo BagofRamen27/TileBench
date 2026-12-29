@@ -36,3 +36,14 @@ class Rules(unittest.TestCase):
                     self.assertEqual(len(set(b.slots)),144)
 
 
+
+    def test_separated_matches(self):
+        from itertools import combinations
+        for layout in LAYOUTS:
+            for seed in range(10):
+                board = generate(layout, seed)
+                for i,j in combinations(range(144),2):
+                    if group(board.faces[i]) == group(board.faces[j]):
+                        x,y,_ = board.slots[i]
+                        a,b,_ = board.slots[j]
+                        self.assertGreater(max(abs(x-a),abs(y-b)),2)

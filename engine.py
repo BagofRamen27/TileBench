@@ -3,7 +3,7 @@ from functools import cache
 from itertools import combinations
 from random import Random
 
-VERSION = 1
+VERSION = 2
 ORDINARY = [s+str(i) for s in 'BCM' for i in range(1,10)] + 'East South West North Red Green White'.split()
 FACES = tuple(f for f in ORDINARY for _ in range(4)) + tuple(s+str(i) for s in 'FT' for i in range(1,5))
 LAYOUTS = {'terrace': [(12,8),(8,5),(4,2)], 'canal': [(16,7),(8,4)]}
@@ -69,7 +69,9 @@ def replay(board, pairs):
         yield board
 
 
-def generate(layout='terrace', seed=0, mode='solvable'):
+def generate(layout='terrace', seed=0, mode='solvable', version=VERSION):
+    if version not in (1,2):
+        raise ValueError('Unknown generator version')
     layers = LAYOUTS[layout]
     w,h = layers[0]
     slots = tuple((2*x+w-a,2*y+h-b,z) for z,(a,b) in enumerate(layers)
@@ -82,8 +84,6 @@ def generate(layout='terrace', seed=0, mode='solvable'):
         return Board(slots,tuple(faces),mask)
     if mode != 'solvable':
         raise ValueError(mode)
-    # Clear the highest remaining layer first. Each row has two ends or
-    # one singleton, so an even nonempty layer always offers two slots.
     blank = Board(slots,tuple(['B1']*len(slots)),mask)
     witness = []
     pairs = []
@@ -92,15 +92,66 @@ def generate(layout='terrace', seed=0, mode='solvable'):
         rng.shuffle(block)
         pairs.extend([block[:2],block[2:]])
     rng.shuffle(pairs)
-    for a,b in pairs:
-        free = blank.opened()
-        z = slots[free[-1]][2]
-        i,j = rng.sample([k for k in free if slots[k][2] == z],2)
-        witness.append((i,j))
-        blank = blank.remove((i,j))
-        faces[i],faces[j] = a,b
+    if version == 1:
+        # Preserve previously exported games.
+        for a,b in pairs:
+            free = blank.opened()
+            z = slots[free[-1]][2]
+            i,j = rng.sample([k for k in free if slots[k][2] == z],2)
+            witness.append((i,j))
+            blank = blank.remove((i,j))
+            faces[i],faces[j] = a,b
+    else:
+        witness, grouped = spread_pairs(blank, rng)
+        # Each compatible pair of moves gets all four members of one class.
+        classes = {}
+        for pair in pairs:
+            classes.setdefault(group(pair[0]), []).extend(pair)
+        inventory = list(classes.values())
+        rng.shuffle(inventory)
+        for k,block in enumerate(inventory):
+            for i,face in zip(grouped[k],block):
+                faces[i] = face
     board = Board(slots,tuple(faces),mask)
     if list(replay(board,witness))[-1].live:
         raise RuntimeError('Incomplete witness')
     return board
 
+
+@cache
+def neighbors(slots):
+    # Across all layers, exclude touching corners, edges and stacked faces.
+    return tuple(frozenset(j for j,(a,b,_) in enumerate(slots)
+                           if abs(x-a)<=2 and abs(y-b)<=2) for x,y,_ in slots)
+
+
+def spread_pairs(blank, rng):
+    near = neighbors(blank.slots)
+    for _ in range(256):
+        state = blank
+        path = []
+        while state.live:
+            free = state.opened()
+            rng.shuffle(free)
+            pair = next(((i,j) for i,j in combinations(free,2) if j not in near[i]),None)
+            if pair is None:
+                break
+            path.append(pair)
+            state = state.remove(pair)
+        if state.live:
+            continue
+        # Two moves share a matching class. Check all four cross distances.
+        for _ in range(16):
+            pool = path.copy()
+            rng.shuffle(pool)
+            grouped = []
+            while pool:
+                i,j = pool.pop()
+                excluded = near[i] | near[j]
+                index = next((k for k,p in enumerate(pool) if excluded.isdisjoint(p)),None)
+                if index is None:
+                    break
+                grouped.append((i,j)+pool.pop(index))
+            if len(grouped)*4 == len(blank.slots):
+                return path, grouped
+    raise RuntimeError('No separated solution found within generation budget')
