@@ -59,3 +59,61 @@ one tile width or height, including diagonal and stacked neighbors. Each deal
 is verified by replay. Random deals and interactive shuffles allow adjacent
 matches. Use generator_version when comparing experiments. The example above
 uses version 1, which remains available for replay.
+
+## Research mode
+
+Open [Research](http://127.0.0.1:8765/research) from the game header.
+The server binds to loopback only. Keep the Python process running. Saved
+experiments live under runs/research/<id> and are excluded from Git.
+
+1. In Experiment builder choose a split, board range, trials and solvers.
+   Board count × trials × solvers must be at most 50,000. Only one run
+   can be active. Stop takes effect between decisions. An in-progress search
+   or custom model must return before it can stop. Finished games are retained.
+2. Live comparison uses the first selected board and one trial. Solvers run
+   concurrently with a 320 ms presentation pause per decision. Wall-clock
+   times include pauses and CPU contention. Use serial batches for timing.
+3. The dashboard reports actual outcomes, Wilson intervals and matched
+   win-rate differences. During a partial run only shared trial keys enter
+   each paired comparison. Use the run selector to inspect saved results.
+4. Difficulty analysis uses five independently seeded random playouts per
+   board. Average tile clearance below 50% is hard, 50% to below 85% is
+   moderate, and 85% or above is easy. This is a heuristic for random play.
+5. Dataset generator streams games as CSV or JSONL, summary JSON, and
+   decision JSONL reconstructed by replay. A decision includes live tile
+   records [id, face, x, y, z], legal pairs, accepted action or null, latency,
+   trial, outcome and final clearance. A game with no decisions contributes
+   no decision rows. Join by game_id. Group train/test splits by board,
+   and exclude future labels from model inputs.
+
+### Model playground
+
+Use Mock for offline evaluation. To connect your own trusted local policy,
+put a module named my_model.py alongside site_app.py. Example:
+
+~~~python
+VERSION = "baseline-v1"
+
+def create(seed):
+    def choose(board):
+        return board.moves()[0]
+    return choose
+~~~
+
+Start with these PowerShell commands:
+
+~~~powershell
+$env:TILEBENCH_MODEL = "my_model"
+python site_app.py
+~~~
+
+The module runs in the server process with your account permissions.
+Only use trusted code. Restart after editing. The browser cannot upload
+code or select an arbitrary import path. Keep local model files and secrets
+out of public commits. Use version identifiers starting with a letter.
+
+External provider options appear when the matching environment variable
+above is configured. Choose a provider, model ID and cap. Confirm each
+paid run in the browser. Once the request cap is reached, unfinished
+external games are marked timeout. The service receives full board state.
+No live provider was used in offline testing.

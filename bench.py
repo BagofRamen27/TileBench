@@ -10,14 +10,16 @@ from agents import Agent, NAMES, PROVIDERS, PROMPT, Unsolvable
 from engine import generate, LAYOUTS, VERSION
 
 
-def game(board,name,seed,trial,args,experiment):
+def game(board,name,seed,trial,args,experiment,observe=None,custom=None):
     start = perf_counter()
     external = name in PROVIDERS[1:]
     agent_seed = seed*1000003+trial
-    a = Agent(name,agent_seed,args.budget,args.model if external else None)
+    a = custom or Agent(name,agent_seed,args.budget,args.model if external else None)
     history, times = [], []
     error = None
     while not (result := board.outcome()):
+        if observe:
+            observe(history)
         if external and args.calls <= 0:
             result = 'timeout'
             break
@@ -86,6 +88,8 @@ def summary(rows):
             cost_per_completed=cost/completed if completed and cost is not None else None)
     for a,b in combinations(wins,2):
         diff = [wins[a][k]-wins[b][k] for k in wins[a].keys() & wins[b].keys()]
+        if not diff:
+            continue
         paired[a+' minus '+b] = dict(n=len(diff),difference=mean(diff),a_only=diff.count(1),b_only=diff.count(-1))
     return dict(agents=stats,paired=paired)
 

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Research · TileBench</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f0;color:#163634;font:14px/1.5 system-ui;--green:#0b6658;--line:#dae1db}
+header,nav,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}header{background:#082f2c;color:white;padding:15px 4%}
+header strong{font:700 25px Georgia;letter-spacing:-1px}header span,header a{color:#ffda90}header a{text-decoration:none}
+nav{padding:0 4%;background:white;border-bottom:1px solid var(--line);gap:24px}
+button,input,select,.download{font:inherit;color:inherit;background:white;border:1px solid #cad6cf;padding:9px 13px;border-radius:8px}
+button,.download,select{cursor:pointer;text-decoration:none;font-weight:600}button:hover,.download:hover{background:#eff8ef}
+nav button{border:0;border-radius:0;padding:14px 0;border-bottom:3px solid transparent;background:none;color:#627873}
+nav button.active{border-color:#bb6b36;color:#073932}
+.primary{background:#096555;color:white;border-color:#096555}.primary:hover{background:#084c43}
+button:disabled{opacity:.55;cursor:default}main{max-width:1390px;margin:auto;padding:24px 4% 60px}
+h1,h2,p{margin:0 0 10px}h1{font:600 32px Georgia;letter-spacing:-1px}h2{font-size:17px}p,small,.muted{color:#546e69}
+article{background:white;border:1px solid var(--line);border-radius:14px;padding:22px;min-width:0}
+.grid,.metrics,.fields,#boards{display:grid;gap:16px;margin:16px 0}.grid,#boards{grid-template-columns:repeat(2,minmax(0,1fr))}
+.metrics{grid-template-columns:repeat(4,1fr)}.fields{grid-template-columns:repeat(3,1fr)}
+.metrics b{display:block;font-size:26px;letter-spacing:-.8px}small{font-weight:600;letter-spacing:.5px}
+label{font-weight:600;display:block}label input:not([type=checkbox]),label select{margin-top:5px;width:100%;display:block;min-width:0}
+input[type=checkbox]{accent-color:var(--green);width:17px;height:17px;vertical-align:middle}
+.check{background:#f3f6f1;border-radius:8px;padding:10px;margin:7px 0}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{padding:11px;border-bottom:1px solid #e9eeea}th{color:#637873;font-size:12px}td:first-child,th:first-child{text-align:left}
+.scroll{overflow:auto;max-height:460px}.track{background:#edf0eb;height:12px;border-radius:4px;margin:5px 0 14px;overflow:hidden}
+.track i{display:block;height:100%;background:#12836e;border-radius:4px}#notice{padding:14px 0;color:#9c412a}
+#progress{background:#e3ece3;padding:12px 16px;border-radius:12px;margin-bottom:20px}
+progress{accent-color:var(--green);max-width:100%}#history{max-width:100%;font-size:13px}
+#boards svg{width:100%;background:#104b41;border-radius:10px;max-height:44vh}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#102f2c;color:#e2f4db;padding:16px;border-radius:10px}
+[hidden]{display:none!important}.tag{font-size:12px;color:#126657;background:#e1f1e8;padding:4px 9px;border-radius:20px}
+@media(max-width:820px){.grid,.fields,#boards{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}nav{gap:12px;flex-wrap:nowrap;overflow:auto}nav button{white-space:nowrap}article{padding:14px}.metrics b{font-size:21px}}
+</style>
+<header><div><strong>Tile<span>Bench</span></strong>　/　Research</div><a href="/">← Play Mahjong</a></header>
+<nav id="tabs"></nav>
+<main>
+<div class="row"><h1 id="title"></h1><select id="history" aria-label="Saved experiments"></select></div>
+<div id="notice" role="alert"></div>
+<div id="progress" class="row" hidden><span id="running"></span><progress id="bar"></progress><button id="stop">Stop run</button></div>
+<section id="dashboard">
+<div id="metrics" class="metrics"></div>
+<div class="row"><p id="condition"></p><button class="primary" onclick="tab('builder')">+ New experiment</button></div>
+<div class="grid"><article><h2>Win rate</h2><p>Wins / games · Wilson 95% interval</p><div id="wins"></div></article>
+<article><h2>Tiles cleared</h2><p>Share of all starting tiles removed</p><div id="clear"></div></article></div>
+<article><h2>Performance by solver</h2><div class="scroll" id="performance"></div></article>
+<article style="margin-top:16px"><h2>Paired comparisons</h2><p>Win rate difference in percentage points for the same seed and trial. Positive values favor the first solver.</p><div id="pairs" class="scroll"></div></article>
+<p style="margin-top:12px">Repeated trials on the same board can be correlated. Intervals are descriptive. Compare speed within the same environment.</p>
+</section>
+<section id="builder" hidden>
+<form id="experiment"><div class="grid">
+<article><h2>Boards &amp; sampling</h2><p>Every solver gets the same deals.</p><div class="fields">
+<label>Layout<select id="layout"><option>terrace</option><option>canal</option></select></label>
+<label>Deal<select id="mode"><option>solvable</option><option>random</option></select></label>
+<label>Split<select id="split"><option>tune</option><option>heldout</option></select></label>
+<label>First index<input id="seed" type="number" min="0" max="1000000000" value="0" required></label>
+<label>Boards<input id="count" type="number" min="1" max="10000" value="10" required></label>
+<label>Trials per board<input id="trials" type="number" min="1" max="100" value="1" required></label></div>
+<p>Tuning uses negative seeds. Held-out evaluation uses nonnegative seeds. Keep evaluation boards separate from model development.</p>
+<h2>Search budgets</h2><div class="grid">
+<label>DFS nodes / game<input id="dfs" type="number" min="1" max="100000" value="2000" required></label>
+<label>MCTS rollouts / move<input id="mcts" type="number" min="1" max="1000" value="8" required></label></div>
+<p>Large searches can take hours. Stop a batch to retain finished games.</p></article>
+<article><h2>Solvers</h2><div id="choices"></div><button type="button" onclick="tab('models')">Configure model playground →</button>
+<p id="modelnote"></p></article></div>
+<article class="row"><div><h2 id="estimate"></h2><p>Up to 50,000 games per local batch</p></div>
+<div class="actions"><button type="button" onclick="tab('race')">Compare live</button><button class="primary start">Run experiment</button></div></article></form>
+</section>
+<section id="race" hidden>
+<article class="row"><div><h2>One board, simultaneous solvers</h2><p id="raceinfo"></p><small>Live timings include animation delays and are excluded from speed comparisons.</small></div>
+<div class="actions"><button onclick="tab('builder')">Edit lineup</button><button id="racebtn" class="primary start">Start live race</button></div></article>
+<div id="boards"></div></section>
+<section id="dataset" hidden><article><h2>Export this experiment</h2><p id="datasetinfo"></p><div id="links" class="actions"></div>
+<h2 style="margin-top:24px">Decision records</h2><p>Each JSON line describes the live tiles before a decision as [ID, face, x, y, layer], legal pairs, chosen pair, latency, difficulty and final result. A null action means no accepted move. Games with no decisions only appear in game exports.</p>
+<p>Split by board seed before training. Keep the outcome and final clearance out of your input features. Decision exports stream on demand and may exceed several gigabytes.</p></article></section>
+<section id="difficulty" hidden><article><h2>Board complexity</h2><p>Five independent random playthroughs estimate how much of each board is easy to clear. Easy ≥ 85%, moderate ≥ 50%, hard &lt; 50%. These exploratory labels do not prove solvability.</p><div id="levels"></div>
+<div class="scroll" id="seedtable"></div></article></section>
+<section id="models" hidden><div class="grid"><article><h2>Model playground</h2><p>Add one model alongside the selected solvers. Mock uses the first legal pair and needs no credentials.</p>
+<label>Adapter<select id="adapter"><option value="">No additional model</option><option value="mock">Offline mock</option></select></label>
+<div id="external" hidden><label>Exact model ID<input id="model" placeholder="Provider model ID"></label><label>Request cap for the run<input type="number" id="calls" min="1" max="10000" value="1"></label>
+<p>External requests send the current board and legal moves to your selected provider. Charges may apply. The cap limits requests, not money. Set a provider spending limit.</p></div>
+<p id="available"></p><button class="primary" onclick="tab('builder')">Use in experiment</button>
+<h2 style="margin-top:22px">Provider setup</h2><p>Set OPENAI_API_KEY, ANTHROPIC_API_KEY or GOOGLE_API_KEY in the server environment, then restart. Keys stay on the server. Use a compatible model with temperature zero and a 128-token response limit.</p></article>
+<article><h2>Local Python model</h2><p>Only run trusted local code. Create a Python module like this one. The factory returns a function that chooses a legal pair from the immutable board.</p>
+<pre># my_model.py
+from random import Random
+VERSION = "my-policy-v1"
+
+def create(seed):
+    rng = Random(seed)
+    def choose(board):
+        return rng.choice(board.moves())
+    return choose</pre>
+<p>Launch from PowerShell in the repository folder.</p>
+<pre>$env:TILEBENCH_MODEL = "my_model"
+python site_app.py</pre><p>The server runs your module in-process with your account permissions. The website cannot upload or execute pasted Python. Model decisions must return promptly.</p></article></div></section>
+</main>
+<!--ART-->
+<script>
+const $=id=>document.getElementById(id)
+const pages={dashboard:'Research dashboard',builder:'Experiment builder',race:'Live comparison',dataset:'Dataset generator',difficulty:'Difficulty analysis',models:'Model playground'}
+const names={random:'Random',greedy:'Greedy',dfs:'Backtracking',mcts:'Monte Carlo',mock:'Mock',custom:'Custom Python',openai:'OpenAI',google:'Google',anthropic:'Anthropic'}
+const colors={random:'#65858b',greedy:'#13816c',dfs:'#bd6f3e',mcts:'#695aa1'}
+const fmt=x=>x.toLocaleString('en-US'),pct=x=>(100*x).toFixed(1)+'%', number=id=>Number($(id).value)
+let current=null,timer=null,active=false,sequence=0,liveKey='',lastStats=-1
+function tab(key){
+ for(const k in pages){$(k).hidden=k!==key;$('nav'+k).classList.toggle('active',k===key)}
+ $('title').textContent=pages[key];update()
+}
+for(const [k,v] of Object.entries(pages)){
+ const b=document.createElement('button');b.id='nav'+k;b.textContent=k==='dashboard'?'Dashboard':v;b.onclick=()=>tab(k);$('tabs').append(b)
+}
+for(const n of ['random','greedy','dfs','mcts']){
+ $('choices').insertAdjacentHTML('beforeend','<label class="check"><input type="checkbox" value="'+n+'" '+(['random','greedy'].includes(n)?'checked':'')+'> '+names[n]+'</label>')
+}
+function selection(){
+ const a=Array.from(document.querySelectorAll('#choices input:checked'),c=>c.value)
+ if($('adapter').value)a.push($('adapter').value)
+ return a
+}
+function update(){
+ const a=selection(),m=$('adapter').value
+ $('external').hidden=!['openai','anthropic','google'].includes(m)
+ $('estimate').textContent=fmt(a.length*number('count')*number('trials'))+' games · '+a.length+' solvers'
+ $('modelnote').textContent=m?'Additional model • '+names[m]:''
+ $('raceinfo').textContent=a.map(x=>names[x]).join('  /  ')+' · '+$('layout').value+' · '+$('mode').value+' · index '+number('seed')+' · '+$('split').value
+}
+document.addEventListener('input',update)
+function warn(e){$('notice').textContent=e.message||String(e)}
+async function api(action,body={}){
+ const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const result=await response.json()
+ if(result.error)throw Error(result.error)
+ return result
+}
+function runLabel(id,d){
+ return (d.live?'Live':'Batch')+' · '+d.layout+' · '+fmt(d.count*d.trials*d.agents.length)+' games · '+id.slice(0,7)
+}
+function table(headers,rows){
+ if(!rows.length)return '<p>No comparable records yet.</p>'
+ return '<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+}
+function chart(name,value,detail,color){
+ return '<div class="row"><strong>'+name+'</strong><span>'+detail+'</span></div><div class="track"><i style="width:'+100*value+'%;background:'+color+'"></i></div>'
+}
+function display(stats,job){
+ const d=job.config,entries=Object.entries(stats.agents),games=entries.reduce((t,[,s])=>t+s.games,0)
+ $('metrics').innerHTML=[['GAMES',fmt(games)],['BOARDS',fmt(stats.boards.length)],['SOLVERS',entries.length],['DECISIONS',fmt(stats.decisions)]].map(([k,v])=>'<article><small>'+k+'</small><b>'+v+'</b></article>').join('')
+ $('condition').textContent=[d.layout,d.mode,d.split,d.trials+(d.trials===1?' trial':' trials'),d.live?'Live run · paced':'Batch',job.state,d.agents.includes('dfs')?'DFS '+d.dfs+' nodes':'',d.agents.includes('mcts')?'MCTS '+d.mcts+' rollouts':'',d.model||''].filter(Boolean).join('  ·  ')
+ $('wins').innerHTML=entries.map(([n,s])=>chart(names[n],s.rates.win,s.counts.win+'/'+s.games+' · '+pct(s.rates.win)+' ('+s.win_ci95.map(x=>pct(Math.min(1,Math.max(0,x)))).join(' – ')+')',colors[n]||'#967144')).join('')
+ $('clear').innerHTML=entries.map(([n,s])=>chart(names[n],s.clearance,pct(s.clearance),colors[n]||'#967144')).join('')
+ $('performance').innerHTML=table(['Solver','Games','Wins','Deadlocks','Timeouts','Unsolvable','Invalid','Errors','ms/game','ms/move','Search effort','Tokens in/out'],entries.map(([n,s])=>[names[n],s.games,s.counts.win,s.counts.deadlock,s.counts.timeout,s.counts.unsolvable,s.counts.invalid_action,s.counts.error,d.live?'—':s.ms_per_game.toFixed(2),s.ms_per_decision?.toFixed(3)??'—',fmt(s.effort),s.input_tokens==null?'—':s.input_tokens+' / '+s.output_tokens]))
+ $('pairs').innerHTML=table(['Solver A vs B','Matched games','Only A won','Only B won','Difference'],Object.entries(stats.paired).map(([key,s])=>[key.split(' minus ').map(n=>names[n]).join(' vs '),s.n,s.a_only,s.b_only,(100*s.difference).toFixed(1)+' pp']))
+ $('datasetinfo').textContent=fmt(games)+' games · '+fmt(stats.decisions)+' decision records · '+job.id.slice(0,8)
+ $('links').replaceChildren()
+ if(!games)return
+ for(const [file,title] of Object.entries({'games.csv':'Games CSV','games.jsonl':'Games JSONL','decisions.jsonl':'Decisions JSONL','summary.json':'Statistics JSON'})){
+ const a=document.createElement('a');a.className='download';a.href='/export/'+job.id+'/'+file;a.textContent=title;a.download=file;$('links').append(a)
+ }
+ $('levels').innerHTML=['Easy','Moderate','Hard'].map((name,i)=>{
+ const size=stats.boards.filter(b=>b.difficulty===name).length
+ return chart(name,size/(stats.boards.length||1),size+' boards',['#13816c','#bc852b','#b95741'][i])
+ }).join('')
+ $('seedtable').innerHTML=table(['Seed','Opening pairs','Random clearance','Difficulty'],stats.boards.map(b=>[b.seed,b.opening_pairs,pct(b.probe_clearance),b.difficulty]))
+}
+function race(job){
+ if(!job.geometry){$('boards').textContent='Saved race results are available on the dashboard. Start a new race to watch live.';return}
+ if(liveKey!==job.id){
+ liveKey=job.id;$('boards').innerHTML=job.config.agents.map(n=>'<article><div class="row"><h2>'+names[n]+'</h2><span class="tag" id="status'+n+'"></span></div><svg id="svg'+n+'"></svg></article>').join('')
+ }
+ const {slots,faces}=job.geometry
+ for(const n of job.config.agents){
+ const {history,outcome}=job.live[n]||{history:[],outcome:'starting'}
+ const svg=$('svg'+n)
+ $('status'+n).textContent=history.length+' / 72  ·  '+outcome
+ if(svg.dataset.count===String(history.length))continue
+ svg.dataset.count=history.length
+ if(!svg.children.length){
+ svg.setAttribute('viewBox','0 0 '+(Math.max(...slots.map(s=>s[0]))*25+78)+' '+(Math.max(...slots.map(s=>s[1]))*31+104))
+ svg.innerHTML=slots.map(([x,y,z],i)=>'<g transform="translate('+(x*25+z*5+14)+' '+(y*31-z*6+26)+')"><rect width="48" height="60" fill="#fff9e8" rx="5" stroke="#51756d"/>'+tileArt(faces[i],i)+'</g>').join('')
+ }
+ for(const i of history.flat())svg.children[i].style.display='none'
+ }
+}
+async function poll(id,seq){
+ const j=await api('status',{id})
+ if(seq!==sequence)return
+ current=j;active=j.state==='running'
+ $('progress').hidden=!active
+ $('history').disabled=active
+ $('bar').max=j.total;$('bar').value=j.completed
+ $('running').textContent=fmt(j.completed)+' / '+fmt(j.total)+' games · '+j.id.slice(0,8)
+ document.querySelectorAll('.start').forEach(b=>b.disabled=active)
+ if(j.state==='stopped'&&j.live)for(const n in j.live){if(j.live[n].outcome==='playing'&&$('status'+n))$('status'+n).textContent='Stopped'}
+ if(j.issue)warn('Run failed · '+j.issue+'. Check your model configuration.')
+ if(j.config.live)race(j)
+ if(!active||lastStats<0||j.completed-lastStats>=Math.max(1,Math.floor(j.total/30))){
+ const stats=await api('stats',{id})
+ if(seq!==sequence)return
+ display(stats,j);lastStats=j.completed
+ }
+ if(active)timer=setTimeout(()=>poll(id,seq).catch(warn),j.config.live?170:900)
+}
+function openRun(id){
+ clearTimeout(timer);lastStats=-1;$('notice').textContent='';$('history').value=id
+ $('boards').replaceChildren();liveKey=''
+ return poll(id,++sequence)
+}
+async function start(live){
+ if(active||!$('experiment').reportValidity())return
+ const agents=selection()
+ if(agents.length<(live?2:1))return warn(live?'Choose at least two solvers in Experiment builder.':'Select a solver or model.')
+ const external=!$('external').hidden
+ const config={agents,live,layout:$('layout').value,mode:$('mode').value,split:$('split').value,seed:number('seed'),count:live?1:number('count'),trials:live?1:number('trials'),dfs:number('dfs'),mcts:number('mcts'),calls:external?number('calls'):0,model:external?$('model').value:''}
+ if(external){
+ if(!config.model||!$('calls').checkValidity())return warn('Enter a model and a positive call limit.')
+ config.confirm=confirm('Send board data to '+$('adapter').value+' using '+config.model+' for up to '+config.calls+' potentially paid calls?')
+ if(!config.confirm)return
+ }
+ const j=await api('start',config)
+ $('history').prepend(new Option(runLabel(j.id,config),j.id))
+ tab(live?'race':'dashboard')
+ await openRun(j.id)
+}
+$('experiment').onsubmit=e=>{e.preventDefault();start(false).catch(warn)}
+$('racebtn').onclick=()=>start(true).catch(warn)
+$('stop').onclick=()=>api('stop',{id:current.id}).catch(warn)
+$('history').onchange=()=>openRun($('history').value).catch(warn)
+async function init(){
+ const {options,runs,running}=await api('list')
+ if(options.custom)$('adapter').add(new Option('Custom Python','custom'))
+ for(const n of ['openai','anthropic','google']){
+ const ready=options.providers.includes(n)
+ const item=new Option(names[n]+(ready?'':' · key required'),n)
+ item.disabled=!ready
+ $('adapter').add(item)
+ }
+ $('available').textContent='Configured external providers · '+(options.providers.join(', ')||'none')
+ for(const r of runs)$('history').add(new Option(runLabel(r.id,r.config),r.id))
+ tab(runs.length?'dashboard':'builder')
+ if(runs.length)await openRun(running||runs.find(r=>r.id===location.hash.slice(1))?.id||runs.find(r=>r.has_games&&!r.config.live)?.id||runs.find(r=>r.has_games)?.id||runs[0].id)
+ else warn('Start your first experiment to populate the dashboard and exports.')
+}
+init().catch(warn)
+</script></html>

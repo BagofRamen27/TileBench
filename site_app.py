@@ -5,6 +5,7 @@ from random import Random
 from dataclasses import replace
 from engine import group
 import webbrowser
+import research
 from engine import generate
 from agents import Agent, Unsolvable
 
@@ -63,6 +64,31 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path=='/research':
+            page = Path(__file__).with_name('research.html').read_text(encoding='utf8')
+            live = Path(__file__).with_name('simulation.html').read_text(encoding='utf8')
+            start = live.index('<script id="tile-art">')
+            page = page.replace('<!--ART-->',live[start:live.index('</script>',start)+9])
+            return self.reply(page.encode(),'text/html')
+        if self.path.startswith('/export/'):
+            try:
+                _,_,uid,kind = self.path.split('/')
+                if kind not in ('games.csv','games.jsonl','decisions.jsonl','summary.json'):
+                    raise ValueError
+                if not research.folder_for(uid).is_dir():
+                    raise ValueError
+            except ValueError:
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header('Content-Type','application/octet-stream')
+            self.send_header('Content-Disposition',f'attachment; filename="{uid[:8]}-{kind}"')
+            self.end_headers()
+            try:
+                for line in research.export(uid,kind):
+                    self.wfile.write(line.encode())
+            except (ConnectionResetError,BrokenPipeError):
+                pass
+            return
         if self.path != '/':
             return self.send_error(404)
         self.reply(Path(__file__).with_name('simulation.html').read_bytes(),'text/html')
@@ -70,6 +96,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             size = int(self.headers.get('Content-Length',0))
+            if self.path.startswith('/api/'):
+                host = self.headers.get('Host','')
+                if (host not in ('127.0.0.1:8765','localhost:8765') or
+                        self.headers.get('Origin','http://'+host)!='http://'+host or
+                        not 0<size<8192 or self.headers.get('Content-Type')!='application/json'):
+                    return self.send_error(403)
+                try:
+                    result = research.api(self.path[5:],json.loads(self.rfile.read(size)))
+                except (ValueError,TypeError,KeyError,OSError) as exc:
+                    result = dict(error=str(exc) if type(exc)==ValueError else 'Invalid request')
+                return self.reply(json.dumps(result).encode(),'application/json')
             if self.path!='/board' or not 0<size<4096 or self.headers.get('Content-Type')!='application/json':
                 raise ValueError
             self.reply(json.dumps(simulate(json.loads(self.rfile.read(size)))).encode(),'application/json')
