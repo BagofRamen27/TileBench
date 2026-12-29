@@ -7,7 +7,7 @@ Requires Python 3.10+ with the standard library. No packages or API keys are nee
 
 Run `python site_app.py` or double-click Start.cmd on Windows. Open
 [the simulator](http://127.0.0.1:8765/) while the process is running.
-Choose a layout, seed and deal, then select Deal board. Use Run, Step, Undo
+Use Board settings to pick a layout, seed and deal. New game chooses a fresh seed. Hint highlights a legal pair. Shuffle rearranges live faces and exposes a match, without guaranteeing a complete solution. Undo reverses a shuffle or move. These assists are excluded from benchmark games. Use Run, Step, Undo
 or click a pair. The browser requests legal moves from the local Python engine.
 Stop the server with Ctrl+C. GitHub Pages alone cannot run this server.
 
@@ -49,4 +49,5 @@ Only models accepting temperature zero and max_tokens 128 are supported.
 Costs are unknown for external calls. No retries. Provider outputs may vary.
 
 See [rules](RULES.md), [geometry](ENGINE_PLAN.md) and [methodology](EXPERIMENT_DESIGN.md).
+
 

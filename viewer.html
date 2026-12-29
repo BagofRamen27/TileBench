@@ -18,7 +18,8 @@ p{line-height:1.6}hr{border:0;border-top:1px solid #ccd8d5;margin:24px 0}
 <input type="range" id="seek" min="0" aria-label="Move"><b id="step"></b></nav>
 <p id="info"></p><p>Gold marks the next pair. Hover over a legal pair to inspect it. The small number identifies the tile.</p></div>
 <aside><h3>Win rate</h3><div id="stats"></div><hr><h3 id="count"></h3><div id="pairs"></div>
-<p>B · Bamboo &nbsp; C · Circles<br>M · Characters<br>F · Flowers &nbsp; T · Seasons</p></aside></section></main>
+<p>B · Bamboo &nbsp; C · Circles<br>M · Characters<br>F · Flowers &nbsp; T · Seasons &nbsp; RD / GD / WD · Dragons</p></aside></section></main>
+<!--TILE_ART-->
 <script>
 const [games,stats]=/*DATA*/null, $=id=>document.getElementById(id)
 let g,timer
@@ -37,7 +38,7 @@ function draw(pair){
  g.slots.forEach(([x,y,z],i)=>{
  if(removed.has(i))return
  const fill=pair.includes(i)?'#ffcc66':free.has(i)?'#fffcef':'#a8c5bb'
- html+='<g transform="translate('+(x*25+z*5+14)+' '+(y*31-z*6+26)+')"><rect width="48" height="62" rx="6" fill="#092e2e"/><rect width="48" height="58" rx="6" fill="'+fill+'" stroke="#426760"/><text x="24" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#123e42">'+g.faces[i]+'</text><text x="24" y="46" text-anchor="middle" font-size="11">'+i+'</text></g>'
+ html+='<g transform="translate('+(x*25+z*5+14)+' '+(y*31-z*6+26)+')"><rect width="48" height="62" rx="6" fill="#092e2e"/><rect width="48" height="58" rx="6" fill="'+fill+'" stroke="#426760"/>'+tileArt(g.faces[i],i)+'</g>'
  })
  $('board').innerHTML=html
 }

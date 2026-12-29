@@ -16,3 +16,13 @@ class Simulation(unittest.TestCase):
         with self.assertRaises(ValueError):
             simulate(data)
 
+
+    def test_shuffle(self):
+        data = dict(layout='canal',seed=0,mode='random',agent='manual',moves=[])
+        before = simulate(data)
+        data['moves'] = ['shuffle']
+        after = simulate(data)
+        self.assertTrue(after['legal'])
+        self.assertEqual(after,simulate(data))
+        self.assertCountEqual(before['faces'],after['faces'])
+        self.assertNotEqual(before['faces'],after['faces'])

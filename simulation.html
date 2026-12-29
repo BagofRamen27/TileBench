@@ -1,39 +1,83 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>TileBench · Simulation</title>
 <style>
-
-*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#162f32;font:15px system-ui}
-main{max-width:1180px;margin:auto;padding:3vw}header,nav,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header{justify-content:space-between}h1{letter-spacing:-1.6px;margin:0}small{letter-spacing:2px;font-weight:700;color:#43746b}
-select,button{font:inherit;background:white;border:1px solid #c6d1cd;border-radius:7px;padding:8px;cursor:pointer}
-section{display:grid;grid-template-columns:1fr 250px;gap:24px;margin-top:26px}svg{background:#153f40;border-radius:16px;width:100%}
-nav{margin:14px 0}input{flex:1;accent-color:#197567}aside{padding:0 8px}h3{margin:0 0 16px}
-.line{justify-content:space-between}meter{display:block;width:100%;height:15px;margin:4px 0 14px}
-#pairs{max-height:165px;overflow:auto}#pairs button{font-size:13px;margin:2px;padding:5px}
-p{line-height:1.6}hr{border:0;border-top:1px solid #ccd8d5;margin:24px 0}
-@media(max-width:800px){section{grid-template-columns:1fr}}
-
-h1 span{color:#b7502c}label,small{color:#53736a;font-size:12px;font-weight:650}
-input,select{display:block;border-radius:7px;font:15px system-ui;padding:9px;margin-top:4px}
-input{width:90px;border:1px solid #ccc}aside{background:white;padding:20px;border-radius:16px}
-#new,#play{background:#b7502c;color:white;align-self:end;padding:11px 18px}
-#agent{width:100%}svg{background:radial-gradient(#26645a,#0e3935);max-height:68vh}
-g[role]{cursor:pointer}g[role]:hover rect:last-of-type{stroke:orange;stroke-width:4px}
-progress{width:100%;accent-color:#257867}b{font-size:20px}nav{margin:6px 0}
+*{box-sizing:border-box}body{margin:0;color:#fff9ea;font:15px system-ui;background:radial-gradient(ellipse at 50% 45%,#217765,#08463f 77%,#073933);min-height:100dvh}
+header,nav,footer,.stats{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;background:#082f2c;padding:12px 3%;border-bottom:1px solid #ffffff25}
+h1{margin:0;letter-spacing:-1px;font:700 26px Georgia}h1 span{color:#efc680}
+button,select,input{font:600 14px system-ui;border:1px solid #ffffff42;color:inherit;border-radius:9px;padding:9px 15px;cursor:pointer;background:#ffffff0c}
+button:hover{background:#ffffff25}button:disabled{opacity:.5;cursor:default}
+#new,#play{background:#ffda90;color:#133934;border-color:transparent}
+.stats{justify-content:center;gap:24px;color:#d6eee2;font-size:14px;padding:12px 0}
+b{color:white}svg{width:100%;height:calc(100dvh - 236px);min-height:350px;display:block;filter:drop-shadow(0 7px 6px #00242165)}
+g[role]{cursor:pointer}g[role]:hover rect:last-of-type{stroke:#ffb947;stroke-width:3px}
+footer{justify-content:center;margin:auto;padding:12px}#status{text-align:center;min-height:24px;color:#ffdfa6}
+details{max-width:800px;margin:auto;text-align:center;padding:8px}summary{cursor:pointer}
+#pairs button{margin:4px}dialog{background:#f9f6e9;color:#123831;border:none;border-radius:18px;padding:26px;width:min(390px,95vw)}
+dialog::backdrop{background:#001e1dcc}dialog label{display:block;margin:14px 0}dialog button,dialog select,input{border-color:#b2cabc}
+dialog input,dialog select{width:100%;margin-top:4px}option{color:#143932;background:white}
+#deal{background:#186752;color:white}h2{margin-top:0}progress{accent-color:#ffda90;height:7px;width:110px}
+@media(max-width:760px){header{justify-content:center}button,select{padding:8px;font-size:13px}nav,.stats,footer{gap:6px}.stats{font-size:12px}progress{display:none}svg{height:auto;min-height:0;margin:14px 0}h1{font-size:21px}}
 </style>
-<main><header><div><small>MAHJONG SOLITAIRE LAB</small><h1>Tile<span>Bench</span></h1></div>
-<nav><label>Layout<select id="layout"><option value="terrace">Terrace</option><option value="canal">Canal</option></select></label>
+<header><h1>Tile<span>Bench</span></h1><nav>
+<button id="new">New game</button><button id="hint">☼ Hint</button><button id="undo">↶ Undo</button><button id="shuffle">⤨ Shuffle</button>
+</nav><button id="settings">Board settings</button></header>
+<dialog id="options"><h2>Set up a board</h2>
+<label>Layout<select id="layout"><option value="terrace">Terrace</option><option value="canal">Canal</option></select></label>
 <label>Deal<select id="mode"><option value="solvable">Solvable</option><option value="random">Random</option></select></label>
-<label>Seed<input id="seed" type="number" value="0"></label><button id="new">Deal board</button></nav></header>
-<section><div><svg id="board" aria-label="Mahjong tiles"></svg>
-<p class="line"><span id="status" aria-live="polite">Preparing board…</span><button id="undo">↶ Undo</button></p>
-<p>B · Bamboo &nbsp; C · Circles &nbsp; M · Characters &nbsp; F · Flowers &nbsp; T · Seasons</p></div>
-<aside><div class="line"><div><small>TILES LEFT</small><br><b id="left">144</b></div><div><small>MOVES</small><br><b id="moves">0</b> / 72</div></div>
-<progress id="progress" max="72" value="0"></progress><hr>
-<label>Player<select id="agent"><option value="greedy">Greedy</option><option value="random">Random</option><option value="mcts">Monte Carlo</option><option value="dfs">Backtracking</option><option value="manual">Manual</option></select></label>
-<nav><button id="play">▶ Run</button><button id="step">Step →</button></nav>
-<p>Gold shows the suggested pair. Select two matching light tiles or pick a pair below. Small numbers are tile IDs.</p><hr>
-<strong id="count"></strong><div id="pairs"></div></aside></section></main>
+<label>Seed<input id="seed" type="number" value="0"></label>
+<button id="deal">Deal board</button> <button onclick="document.getElementById('options').close()">Cancel</button></dialog>
+<main>
+<div class="stats"><span><b id="left">144</b> tiles</span><span id="count"></span><span><b id="moves">0</b> / 72 moves</span><progress id="progress" max="72" value="0"></progress><span id="shuffles">0 shuffles</span></div>
+<svg id="board" aria-label="Mahjong tiles"></svg>
+<div id="status" aria-live="polite">Preparing board…</div>
+<footer><label for="agent">Solver</label><select id="agent"><option value="greedy">Greedy</option><option value="random">Random</option><option value="mcts">Monte Carlo</option><option value="dfs">Backtracking</option><option value="manual">Manual</option></select>
+<button id="play">▶ Run</button><button id="step">Step →</button></footer>
+<details><summary>Legal pairs &amp; tile guide</summary><p>Match two uncovered tiles with a free left or right edge. Any two flowers match, as do any two seasons. Small numbers identify tiles.</p>
+<p>B · Bamboo　C · Circles　M · Characters　F · Flowers　T · Seasons　RD / GD / WD · Dragons</p>
+<div id="pairs"></div></details></main>
+<script id="tile-art">
+function tileArt(face,id){
+ const red='#ba302b',jade='#00725b',blue='#18477e',gold='#df921d'
+ const colors=[jade,red,blue], n=Number(face[1]), suit=face[0]
+ const label=(x,y,t,size,c)=>`<text x="${x}" y="${y}" fill="${c}" text-anchor="middle" font-family="KaiTi, Microsoft YaHei, serif" font-size="${size}" font-weight="bold">${t}</text>`
+ let art=''
+ if(/^[BC][1-9]$/.test(face)){
+   const rows=[[],[1],[1,1],[1,1,1],[2,2],[2,1,2],[2,2,2],[1,3,3],[3,2,3],[3,3,3]][n]
+   rows.forEach((count,r)=>{
+     for(let j=0;j<count;j++){
+       const x=24+(j-(count-1)/2)*(count===2?19:12)+(n===3?(r-1)*10:0)
+       const y=22+(r-(rows.length-1)/2)*(rows.length===2?18:12)
+       const c=colors[(r+(n===5?2:0))%3], s=n===1?2.75:n<=4?1.32:1
+       art+=`<g transform="translate(${x} ${y}) scale(${s})">`
+       art+=suit==='C'?`<circle r="5.3" fill="${c}"/><circle r="3.3" stroke="#fff3cd" fill="none"/><circle r="1.7" fill="${n===1?red:'#fff3cd'}"/>`:
+       `<path d="M-3 -5 Q0 -4 3 -5 L2 0 L3 5 H-3 L-2 0Z" fill="${c}"/><path d="M-3 0H3 M-1 -4V4" stroke="#fff1be" stroke-width=".75"/>`
+       art+='</g>'
+     }
+   })
+ }else if(/^M[1-9]$/.test(face)){
+   art=label(24,20,'一二三四五六七八九'[n-1],20,blue)+label(24,40,'萬',20,red)
+ }else if(suit==='F'){
+   const petals=n+3
+   art='<path d="M24 41Q28 29 20 20 M25 38Q10 40 7 28Q20 28 25 38 M26 34Q42 33 41 23Q30 23 26 34" fill="'+jade+'" stroke="'+jade+'"/>'
+   for(let j=0;j<petals;j++)art+=`<ellipse cx="22" cy="10" rx="5" ry="8" transform="rotate(${360*j/petals} 22 18)" fill="${[red,'#a14084',blue,gold][n-1]}" stroke="#fff1ca"/>`
+   art+='<circle cx="22" cy="18" r="4" fill="#ffce43"/>'
+ }else if(suit==='T'){
+   art=['<path fill="#188257" d="M23 40Q29 8 6 7Q6 24 21 25L20 40 M24 31Q43 31 43 12Q25 13 24 31"/>',
+   '<circle cx="24" cy="22" r="10" fill="#ed751f" stroke="#ffc439" stroke-width="3"/>',
+   '<path fill="#c84921" d="M24 42L22 32L6 34L12 27L4 17L16 20L15 9L21 14L24 3L29 15L35 9L33 21L44 17L37 28L41 33L26 31Z"/>',
+   ''][n-1]
+   if(n===2||n===4)for(let a=0;a<360;a+=n===2?45:60)art+=`<path transform="rotate(${a} 24 22)" stroke="${n===2?red:blue}" stroke-width="3" fill="none" d="${n===2?'M24 3V8':'M24 3V22 M18 8L24 14L30 8'}"/>`
+ }else if(face==='White'){
+   art=`<path d="M11 6H37V39H11Z M15 10H33V35H15Z" fill="none" stroke="${blue}" stroke-width="2"/>`
+ }else{
+   const glyph={East:'東',West:'西',North:'北',South:'南',Red:'中',Green:'發'}[face]
+   art=label(24,35,glyph,32,face==='Red'?red:face==='Green'?jade:blue)
+ }
+ const code={East:'E',West:'W',South:'S',North:'N',Red:'RD',Green:'GD',White:'WD'}[face]||face
+ return `<title>${face} · Tile ${id}</title><g pointer-events="none">${art}<text x="4" y="54" font-size="10" font-weight="750" fill="#203937">${code}</text><text x="44" y="54" text-anchor="end" font-size="10" fill="#344f4d">${id}</text></g>`
+}
+</script>
 <script>
 const $=id=>document.getElementById(id)
 let g,config,selected=null,running=false,timer,version=0
@@ -45,8 +89,8 @@ function draw(pair){
  let html=''
  g.slots.forEach(([x,y,z],i)=>{
  if(removed.has(i))return
- const fill=pair.includes(i)?'#ffcc66':free.has(i)?'#fffcef':'#a8c5bb'
- html+='<g '+(free.has(i)?'role="button" data-id="'+i+'" ':'')+'transform="translate('+(x*25+z*5+14)+' '+(y*31-z*6+26)+')"><rect width="48" height="62" rx="6" fill="#092e2e"/><rect width="48" height="58" rx="6" fill="'+fill+'" stroke="#426760"/><text x="24" y="28" text-anchor="middle" font-size="14" font-weight="700" fill="#123e42">'+g.faces[i]+'</text><text x="24" y="46" text-anchor="middle" font-size="11">'+i+'</text></g>'
+ const fill=i===selected?'#ffae4a':pair.includes(i)?'#ffdb80':free.has(i)?'#fffcf2':'#e1e5d7'
+ html+='<g '+(free.has(i)?'role="button" data-id="'+i+'" ':'')+'transform="translate('+(x*25+z*5+14)+' '+(y*31-z*6+26)+')"><rect width="48" height="62" rx="6" fill="#092e2e"/><rect width="48" height="58" rx="6" fill="'+fill+'" stroke="#426760"/>'+tileArt(g.faces[i],i)+'</g>'
  })
  $('board').innerHTML=html
 }
@@ -59,7 +103,7 @@ $('board').onclick=e=>{
  const pair=g.legal.find(p=>p.includes(i)&&p.includes(selected)&&i!==selected)
  if(pair)return move(pair)
  selected=i===selected?null:i
- draw(selected===null?g.hint:g.legal.filter(p=>p.includes(selected)).flat())
+ draw([])
 }
 function move(pair){if(!g||!pair)return;log.push(pair);refresh()}
 async function refresh(){
@@ -72,21 +116,29 @@ async function refresh(){
  if(v!==version)return
  g=data
  $('board').setAttribute('viewBox','0 0 '+(Math.max(...g.slots.map(s=>s[0]))*25+78)+' '+(Math.max(...g.slots.map(s=>s[1]))*31+104))
- draw(g.hint)
- const n=log.length
+ draw(running?g.hint:[])
+ const n=log.filter(Array.isArray).length
+ $('shuffles').textContent=(log.length-n)+(log.length-n===1?' shuffle':' shuffles')
+ $('undo').disabled=!log.length
+ $('shuffle').disabled=n===72||log.length-n>=100
  $('moves').textContent=n;$('progress').value=n;$('left').textContent=144-2*n
- $('status').textContent=({win:'Board cleared!',deadlock:'Deadlock · Undo or deal a new board.'})[g.status]||g.status||(g.hint?'Suggested pair  '+g.hint.join(' + '):'Choose a matching pair.')
+ $('status').textContent=({win:'Board cleared! You used '+(log.length-n)+' shuffles.',deadlock:'No pairs left. Shuffle or undo a move.'})[g.status]||g.status||(running?'Solver running…':'Select a matching pair or run the solver.')
  $('count').textContent=g.legal.length+' legal pairs'
  g.legal.forEach(pair=>{const b=document.createElement('button');b.textContent=pair.join(' + ');b.onclick=()=>{pause();move(pair)};$('pairs').append(b)})
  if(!g.hint)pause()
  if(running)timer=setTimeout(()=>move(g.hint),430)
  }catch{if(v===version){pause();$('status').textContent='Could not load the board. Check the local server and deal again.'}}
 }
-$('new').onclick=()=>{pause();log.length=0;config={layout:$('layout').value,mode:$('mode').value,seed:Number($('seed').value)||0};refresh()}
+$('settings').onclick=()=>{pause();$('options').showModal()}
+$('hint').onclick=()=>{pause();if(!g?.legal.length)return;selected=null;const pair=g.hint||g.legal[0];draw(pair);$('status').textContent='Look for tiles '+pair.join(' and ')}
+$('shuffle').onclick=()=>{pause();move('shuffle')}
+$('new').onclick=()=>{$('seed').value=Math.floor(Math.random()*1000000);$('deal').click()}
+$('deal').onclick=()=>{pause();$('options').close();log.length=0;config={layout:$('layout').value,mode:$('mode').value,seed:Number($('seed').value)||0};refresh()}
 $('agent').onchange=()=>{pause();$('play').disabled=$('step').disabled=$('agent').value==='manual';refresh()}
 $('undo').onclick=()=>{pause();log.pop();refresh()}
 $('step').onclick=()=>{pause();move(g?.hint)}
 $('play').onclick=()=>{if(running)return pause();if(!g?.hint)return;running=true;$('play').textContent='Pause';move(g.hint)}
-$('new').click()
+$('deal').click()
 </script>
+
 

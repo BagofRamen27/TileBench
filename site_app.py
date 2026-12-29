@@ -1,18 +1,44 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
+from random import Random
+from dataclasses import replace
+from engine import group
 import webbrowser
 from engine import generate
 from agents import Agent, Unsolvable
 
 
+def reshuffle(board, seed):
+    """Interactive play only. Preserve live inventory and expose a pair."""
+    free = board.opened()
+    if len(free) < 2:
+        raise ValueError
+    rng = Random(seed)
+    ids = [i for i in range(len(board.faces)) if board.live >> i & 1]
+    pool = [board.faces[i] for i in ids]
+    rng.shuffle(pool)
+    a, b = rng.sample(free, 2)
+    faces = list(board.faces)
+    faces[a] = pool.pop()
+    partner = next(i for i,f in enumerate(pool) if group(f)==group(faces[a]))
+    faces[b] = pool.pop(partner)
+    for i in ids:
+        if i not in (a,b):
+            faces[i] = pool.pop()
+    return replace(board, faces=tuple(faces))
+
+
 def simulate(data):
     board = generate(data['layout'],int(data['seed']),data['mode'])
     history = data['moves']
-    if len(history)>72:
+    if len(history)>172:
         raise ValueError
-    for pair in history:
-        board = board.remove(pair)
+    for step,pair in enumerate(history):
+        if pair == 'shuffle':
+            board = reshuffle(board, f"{data['seed']}:{step}")
+        else:
+            board = board.remove(pair)
     hint = None
     status = board.outcome()
     if not status and data['agent'] != 'manual':
